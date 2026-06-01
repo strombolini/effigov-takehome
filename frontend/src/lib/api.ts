@@ -23,6 +23,8 @@ export type Case = {
   resolved_at: string | null;
   escalated: boolean;
   is_live: boolean;
+  lat: number | null;
+  lng: number | null;
   created_at: string;
   updated_at: string;
 };

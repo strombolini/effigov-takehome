@@ -183,6 +183,37 @@ def test_live_call_lookup_by_phone_does_not_set_live(client):
     assert client.get("/live_calls").json() == []
 
 
+def test_create_case_enqueues_geocode(client):
+    """When a case is created with an address, the geocoder worker is asked to
+    resolve it. We swap in a deterministic fake to avoid hitting the real
+    Photon service in tests."""
+    from app import geocoder as gc
+
+    calls: list[str] = []
+
+    async def fake(address: str):
+        calls.append(address)
+        return (37.77, -122.42)
+
+    gc.set_geocoder(fake)
+    # Run the worker fast for the test.
+    gc.worker._min_interval = 0.0
+
+    r = client.post("/cases", json={"caller_name": "x", "address": "200 Larkin St"})
+    cid = r.json()["id"]
+
+    import time
+    for _ in range(60):
+        c = client.get(f"/cases/{cid}").json()
+        if c["lat"] is not None:
+            break
+        time.sleep(0.1)
+
+    c = client.get(f"/cases/{cid}").json()
+    assert c["lat"] == 37.77 and c["lng"] == -122.42, f"case never geocoded: {c}, calls={calls}"
+    assert "200 Larkin St" in calls
+
+
 def test_create_empty_case_allowed(client):
     """Staff can manually create a case with NO fields filled in; backend must
     accept it so an admin can log a barebones case from the dashboard."""

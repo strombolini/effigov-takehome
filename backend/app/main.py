@@ -16,6 +16,7 @@ from sqlmodel import Session
 from . import services
 from .db import get_session, init_db
 from .events import ACTIVE_CALL_CASE_IDS, broker
+from .geocoder import worker as geocoder_worker
 from .schemas import (
     CaseCreate,
     CaseDetail,
@@ -34,7 +35,11 @@ from .tokens import mint_token
 async def lifespan(app: FastAPI):
     init_db()
     app.state.loop = asyncio.get_running_loop()
-    yield
+    await geocoder_worker.start()
+    try:
+        yield
+    finally:
+        await geocoder_worker.stop()
 
 
 app = FastAPI(title="EffiGov Backend", version="1.0.0", lifespan=lifespan)
@@ -66,6 +71,8 @@ async def create_case_endpoint(
 ):
     case = services.create_case(session, data)
     await broker.publish({"type": "case.created", "case": services._to_out(case).model_dump(mode="json")})
+    if case.address:
+        geocoder_worker.enqueue(case.id)
     return services._to_out(case)
 
 
@@ -102,6 +109,15 @@ async def patch_case_endpoint(
         await broker.publish({"type": "case.updated", "case": out, "changed": changed_fields})
     if status_changed:
         await broker.publish({"type": "status.changed", "case_id": case.id, "status": case.status, "case": out})
+    # If the address changed, re-geocode.
+    if "address" in changed_fields and case.address:
+        # Reset lat/lng so the worker re-queries for the new address.
+        case.lat = None
+        case.lng = None
+        case.geocoded_at = None
+        session.add(case)
+        session.commit()
+        geocoder_worker.enqueue(case.id)
     return services._to_out(case)
 
 

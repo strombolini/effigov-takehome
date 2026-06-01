@@ -77,6 +77,8 @@ class CaseOut(BaseModel):
     resolved_at: Optional[datetime] = None
     escalated: bool
     is_live: bool = False  # True while a voice agent is actively on this case
+    lat: Optional[float] = None
+    lng: Optional[float] = None
     created_at: datetime
     updated_at: datetime
 

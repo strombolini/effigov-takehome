@@ -44,6 +44,13 @@ class Case(SQLModel, table=True):
     resolved_at: Optional[datetime] = None
     escalated: bool = Field(default=False)
 
+    # Cached geocode of `address`. Populated asynchronously by the geocoder
+    # worker so the dashboard map can render markers without doing any
+    # per-case Nominatim round-trips of its own.
+    lat: Optional[float] = None
+    lng: Optional[float] = None
+    geocoded_at: Optional[datetime] = None
+
     created_at: datetime = Field(default_factory=utcnow)
     updated_at: datetime = Field(default_factory=utcnow)
 
