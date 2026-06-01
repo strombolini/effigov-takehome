@@ -1,0 +1,35 @@
+# node / Next
+node_modules/
+.next/
+out/
+.cache/
+.turbo/
+
+# python / uv
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+
+# playwright
+test-results/
+playwright-report/
+
+# local dev artifacts
+.logs/
+*.db
+*.db-shm
+*.db-wal
+
+# secrets — only the .env.example template is committed
+.env
+.env.local
+!.env.example
+
+# editor / OS
+.DS_Store
+.idea/
+.vscode/
